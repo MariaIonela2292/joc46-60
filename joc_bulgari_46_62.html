@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Șirul bulgărilor - din 2 în 2</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: linear-gradient(#bfe9ff, #ffffff);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+    .game {
+      width: 100%;
+      max-width: 980px;
+      background: rgba(255,255,255,0.92);
+      border-radius: 24px;
+      padding: 24px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.18);
+      text-align: center;
+    }
+    h1 { margin: 0 0 8px; color: #1565c0; font-size: 30px; }
+    .instruction { font-size: 20px; margin: 0 0 20px; color: #333; }
+    .snowballs {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 14px;
+      margin: 22px 0;
+    }
+    .ball, .option {
+      width: 86px;
+      height: 86px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 26px;
+      font-weight: bold;
+      user-select: none;
+    }
+    .ball {
+      background: radial-gradient(circle at 30% 30%, #fff, #d9f1ff);
+      border: 3px solid #9bd2ef;
+      color: #0d47a1;
+      position: relative;
+    }
+    .ball.fixed { background: radial-gradient(circle at 30% 30%, #fff, #c8f7d0); border-color: #66bb6a; }
+    .dropzone { border-style: dashed; color: #90a4ae; }
+    .dropzone.correct { background: radial-gradient(circle at 30% 30%, #fff, #c8f7d0); border: 3px solid #43a047; color: #1b5e20; }
+    .dropzone.wrong { animation: shake 0.25s; border-color: #e53935; }
+    .options {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+      margin-top: 15px;
+      padding: 15px;
+      border-radius: 18px;
+      background: #e3f2fd;
+    }
+    .option {
+      background: #fff;
+      border: 3px solid #42a5f5;
+      color: #1565c0;
+      cursor: grab;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.12);
+    }
+    .option:active { cursor: grabbing; }
+    .message { min-height: 34px; font-size: 22px; font-weight: bold; color: #1565c0; margin-top: 15px; }
+    button {
+      margin-top: 12px;
+      border: none;
+      border-radius: 16px;
+      padding: 12px 22px;
+      font-size: 18px;
+      font-weight: bold;
+      background: #1976d2;
+      color: white;
+      cursor: pointer;
+    }
+    button:hover { background: #0d47a1; }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-6px); }
+      75% { transform: translateX(6px); }
+    }
+    @media (max-width: 600px) {
+      .ball, .option { width: 68px; height: 68px; font-size: 21px; }
+      h1 { font-size: 24px; }
+      .instruction { font-size: 17px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="game">
+    <h1>Completează șirul bulgărilor</h1>
+    <p class="instruction">Trage numerele potrivite pe bulgări. Numărăm din 2 în 2, de la 46 la 62.</p>
+
+    <section class="snowballs" id="snowballs"></section>
+    <p>Alege numerele:</p>
+    <section class="options" id="options"></section>
+    <div class="message" id="message"></div>
+    <button onclick="resetGame()">Reîncearcă</button>
+  </main>
+
+  <script>
+    const fullSequence = [46,48,50,52,54,56,58,60,62];
+    const missing = [48,50,52,54,56,58,60];
+    const options = [60,48,56,50,58,52,54];
+
+    const snowballs = document.getElementById('snowballs');
+    const optionsBox = document.getElementById('options');
+    const message = document.getElementById('message');
+
+    function buildGame() {
+      snowballs.innerHTML = '';
+      optionsBox.innerHTML = '';
+      message.textContent = '';
+
+      fullSequence.forEach(num => {
+        const ball = document.createElement('div');
+        ball.className = 'ball';
+        if (num === 46 || num === 62) {
+          ball.classList.add('fixed');
+          ball.textContent = num;
+        } else {
+          ball.classList.add('dropzone');
+          ball.textContent = '?';
+          ball.dataset.answer = num;
+          ball.addEventListener('dragover', e => e.preventDefault());
+          ball.addEventListener('drop', dropNumber);
+        }
+        snowballs.appendChild(ball);
+      });
+
+      options.forEach(num => {
+        const opt = document.createElement('div');
+        opt.className = 'option';
+        opt.textContent = num;
+        opt.draggable = true;
+        opt.dataset.value = num;
+        opt.addEventListener('dragstart', e => {
+          e.dataTransfer.setData('text/plain', num);
+        });
+        optionsBox.appendChild(opt);
+      });
+    }
+
+    function dropNumber(e) {
+      e.preventDefault();
+      const value = e.dataTransfer.getData('text/plain');
+      const answer = e.currentTarget.dataset.answer;
+
+      if (value === answer) {
+        e.currentTarget.textContent = value;
+        e.currentTarget.classList.add('correct');
+        e.currentTarget.classList.remove('dropzone');
+        e.currentTarget.removeEventListener('drop', dropNumber);
+        const used = [...document.querySelectorAll('.option')].find(o => o.dataset.value === value);
+        if (used) used.remove();
+        message.textContent = 'Bravo! Ai așezat corect numărul.';
+        checkWin();
+      } else {
+        e.currentTarget.classList.add('wrong');
+        message.textContent = 'Mai încearcă! Gândește-te: adunăm 2.';
+        setTimeout(() => e.currentTarget.classList.remove('wrong'), 300);
+      }
+    }
+
+    function checkWin() {
+      if (document.querySelectorAll('.dropzone').length === 0) {
+        message.textContent = 'Felicitări! Șirul este complet: 46, 48, 50, 52, 54, 56, 58, 60, 62!';
+      }
+    }
+
+    function resetGame() { buildGame(); }
+    buildGame();
+  </script>
+</body>
+</html>
